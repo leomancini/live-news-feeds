@@ -21,6 +21,21 @@ const FEED_URLS = {
   cgtn: "https://english-livebkali.cgtn.com/live/encgtn.m3u8"
 };
 
+// The proxy only fetches from the channels' own hosts, so it can't be used to
+// reach anything else. If a channel moves to a new host, update FEED_URLS.
+const ALLOWED_HOSTS = new Set(
+  Object.values(FEED_URLS).map((feedUrl) => new URL(feedUrl).host)
+);
+
+function isAllowed(url) {
+  try {
+    const { protocol, host } = new URL(url);
+    return protocol === "https:" && ALLOWED_HOSTS.has(host);
+  } catch {
+    return false;
+  }
+}
+
 function rewritePlaylist(body, baseUrl) {
   return body
     .split("\n")
@@ -57,6 +72,7 @@ app.get("/api/proxy", async (req, res) => {
   try {
     const url = req.query.url;
     if (!url) return res.status(400).send("missing url");
+    if (!isAllowed(url)) return res.status(403).send("url not allowed");
 
     const r = await fetch(url);
     const contentType = r.headers.get("content-type") || "";
